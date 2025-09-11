@@ -91,3 +91,13 @@ temp/
 .Trashes
 ehthumbs.db
 Thumbs.db
+
+# Chat files and personal data
+*.txt
+_chat.txt
+chat.txt
+*.chat
+*.whatsapp
+
+# Claude Code files
+.claude/

@@ -454,13 +454,118 @@
             color: #128C7E;
         }
         
-        .insights-section {
+        .insights-section, .relationship-section {
             background: linear-gradient(135deg, #f8f9fa 0%, #e8f5e8 100%);
             border-radius: 20px;
             padding: 25px;
             margin-top: 30px;
             border: 2px solid #25D366;
             box-shadow: 0 10px 30px rgba(37, 211, 102, 0.1);
+        }
+
+        .relationship-card {
+            background: linear-gradient(135deg, #fff 0%, #f8f9ff 100%);
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px solid #ddd;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease;
+        }
+
+        .relationship-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .relationship-card.high-confidence {
+            border-color: #28a745;
+            background: linear-gradient(135deg, #f8fff8 0%, #e8f5e8 100%);
+        }
+
+        .relationship-card.medium-confidence {
+            border-color: #ffc107;
+            background: linear-gradient(135deg, #fffef8 0%, #fef9e8 100%);
+        }
+
+        .relationship-card.low-confidence {
+            border-color: #dc3545;
+            background: linear-gradient(135deg, #fff8f8 0%, #fef2f2 100%);
+        }
+
+        .relationship-header {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        .relationship-emoji {
+            font-size: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 60px;
+            height: 60px;
+            background: rgba(255,255,255,0.8);
+            border-radius: 50%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .relationship-info {
+            flex: 1;
+        }
+
+        .relationship-type {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .relationship-description {
+            color: #555;
+            font-size: 1rem;
+            font-style: italic;
+        }
+
+        .confidence-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9rem;
+            box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .relationship-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid rgba(0,0,0,0.1);
+        }
+
+        .detail-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255,255,255,0.7);
+            padding: 10px 15px;
+            border-radius: 10px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+
+        .detail-label {
+            font-weight: 600;
+            color: #555;
+        }
+
+        .detail-value {
+            font-weight: bold;
+            color: #25D366;
         }
         
         .insights-header {
@@ -936,6 +1041,8 @@
             
             // Multiple regex patterns for different WhatsApp export formats
             const messageRegexes = [
+                // PRIORITY: Spanish WhatsApp format [DD/MM/YY, H:MM:SS a.m./p.m.] Name: Message
+                /^\[(\d{1,2}\/\d{1,2}\/\d{2}),\s*(\d{1,2}:\d{2}:\d{2})\u202F(a\.m\.|p\.m\.)\]\s*([^:]+):\s*(.+)/i,
                 // Format: [DD/MM/YY, HH:MM:SS] Name: Message  
                 /^\[(\d{1,2}\/\d{1,2}\/\d{2,4}),\s*(\d{1,2}:\d{2}(?::\d{2})?)\]\s*([^:]+):\s*(.+)$/i,
                 // Format: [DD/MM/YYYY HH:MM:SS] Name: Message
@@ -947,19 +1054,35 @@
                 // Format: DD/MM/YYYY, HH:MM:SS - Name: Message
                 /^(\d{1,2}\/\d{1,2}\/\d{4}),\s*(\d{1,2}:\d{2}(?::\d{2})?)\s*-\s*([^:]+):\s*(.+)$/i,
                 // Format with AM/PM: [DD/MM/YY, H:MM:SS AM/PM] Name: Message
-                /^\[(\d{1,2}\/\d{1,2}\/\d{2,4}),\s*(\d{1,2}:\d{2}(?::\d{2})?\s*[AP]M)\]\s*([^:]+):\s*(.+)$/i
+                /^\[(\d{1,2}\/\d{1,2}\/\d{2}),\s*(\d{1,2}:\d{2}:\d{2})\u202F(a\.m\.|p\.m\.)\]\s*([^:]+):\s*(.+)/i
             ];
             
             for (let line of lines) {
-                for (let regex of messageRegexes) {
+                for (let i = 0; i < messageRegexes.length; i++) {
+                    const regex = messageRegexes[i];
                     const match = line.match(regex);
                     if (match) {
-                        const [, date, time, sender, content] = match;
+                        let date, time, sender, content;
+                        
+                        if (i === 0 || i === 6) { // Spanish WhatsApp format with 5 groups
+                            const [, dateGroup, timeGroup, period, senderGroup, contentGroup] = match;
+                            date = dateGroup.trim();
+                            time = timeGroup.trim() + ' ' + period.trim();
+                            sender = senderGroup.trim();
+                            content = contentGroup.trim();
+                        } else { // Other formats with 4 groups
+                            const [, dateGroup, timeGroup, senderGroup, contentGroup] = match;
+                            date = dateGroup.trim();
+                            time = timeGroup.trim();
+                            sender = senderGroup.trim();
+                            content = contentGroup.trim();
+                        }
+                        
                         messages.push({
-                            date: date.trim(),
-                            time: time.trim(),
-                            sender: sender.trim(),
-                            content: content.trim()
+                            date: date,
+                            time: time,
+                            sender: sender,
+                            content: content
                         });
                         break;
                     }
@@ -990,9 +1113,26 @@
         }
 
         function getMostFrequentWords(words, limit = 10) {
+            // Lista expandida de stop words en español
+            const stopWords = new Set([
+                'que', 'de', 'la', 'el', 'y', 'en', 'un', 'es', 'se', 'no', 'te', 'lo', 'le', 'da', 'su', 'por', 
+                'son', 'con', 'para', 'como', 'pero', 'muy', 'todo', 'esta', 'fue', 'han', 'ser', 'su', 'una',
+                'me', 'si', 'ya', 'yo', 'mi', 'tu', 'del', 'las', 'al', 'más', 'mas', 'o', 'qué', 'porque',
+                'cuando', 'donde', 'quien', 'todos', 'tiene', 'va', 'bien', 'así', 'asi', 'puede', 'solo',
+                'está', 'esta', 'había', 'habia', 'hace', 'vez', 'años', 'anos', 'día', 'dia', 'hoy', 'ayer',
+                'entonces', 'desde', 'hasta', 'mientras', 'durante', 'después', 'despues', 'antes', 'ahora',
+                'sobre', 'entre', 'sin', 'hacia', 'contra', 'bajo', 'tras', 'ante', 'según', 'segun',
+                'the', 'and', 'or', 'but', 'is', 'are', 'was', 'were', 'have', 'has', 'had', 'will', 'would',
+                'jajaja', 'jajajaja', 'jajajajaja', 'jaja', 'jeje', 'jejeje', 'si', 'ok', 'okay', 'claro'
+            ]);
+            
             const frequency = {};
             words.forEach(word => {
-                frequency[word] = (frequency[word] || 0) + 1;
+                // Solo contar palabras de más de 2 caracteres que no sean stop words
+                if (word.length > 2 && !stopWords.has(word.toLowerCase())) {
+                    const normalizedWord = word.toLowerCase();
+                    frequency[normalizedWord] = (frequency[normalizedWord] || 0) + 1;
+                }
             });
             
             return Object.entries(frequency)
@@ -1457,6 +1597,16 @@
                     </div>
                 </div>
                 
+                <div class="relationship-section">
+                    <div class="insights-header">
+                        <h3>💝 Análisis de Relación</h3>
+                        <div class="insights-subtitle">Tipo de relación detectado entre los participantes</div>
+                    </div>
+                    <div id="relationshipAnalysis">
+                        <!-- Relationship analysis will be populated here -->
+                    </div>
+                </div>
+
                 <div class="insights-section">
                     <div class="insights-header">
                         <h3>🤖 ✨ Auto-Insights</h3>
@@ -1475,9 +1625,56 @@
             const insights = generateAutoInsights(analysis.messages || [], analysis.words || [], analysis);
             displayAutoInsights(insights);
             
+            // Analyze and display relationship type
+            const relationshipAnalysis = analyzeRelationshipType(analysis.messages || []);
+            displayRelationshipAnalysis(relationshipAnalysis);
+            
             resultsSection.style.display = 'block';
         }
         
+        function displayRelationshipAnalysis(analysis) {
+            const relationshipContainer = document.getElementById('relationshipAnalysis');
+            
+            if (!relationshipContainer) {
+                console.log('Relationship container not found');
+                return;
+            }
+            
+            const confidenceClass = analysis.confidence > 70 ? 'high-confidence' : 
+                                  analysis.confidence > 50 ? 'medium-confidence' : 'low-confidence';
+            
+            relationshipContainer.innerHTML = `
+                <div class="relationship-card ${confidenceClass}">
+                    <div class="relationship-header">
+                        <div class="relationship-emoji">${analysis.emoji}</div>
+                        <div class="relationship-info">
+                            <div class="relationship-type">${analysis.type}</div>
+                            <div class="relationship-description">${analysis.description}</div>
+                        </div>
+                        <div class="confidence-badge">
+                            ${analysis.confidence}% confianza
+                        </div>
+                    </div>
+                    ${analysis.details ? `
+                        <div class="relationship-details">
+                            <div class="detail-item">
+                                <span class="detail-label">Mensajes por día:</span>
+                                <span class="detail-value">${analysis.details.messagesPerDay}</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Balance conversacional:</span>
+                                <span class="detail-value">${analysis.details.balance}%</span>
+                            </div>
+                            <div class="detail-item">
+                                <span class="detail-label">Longitud promedio:</span>
+                                <span class="detail-value">${analysis.details.avgLength} caracteres</span>
+                            </div>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }
+
         function displayAutoInsights(insights) {
             const insightsGrid = document.getElementById('insightsGrid');
             
@@ -1565,8 +1762,12 @@
             const nonEmptyLines = originalLines.filter(line => line.trim() !== '');
             const totalLines = originalLines.length;
             
+            
             // COMPLETELY REVISED: Ultra-flexible regex patterns for ALL WhatsApp formats
             const messageRegexes = [
+                // PRIORITY: Spanish WhatsApp format [DD/MM/YY, H:MM:SS a.m./p.m.] Name: Message
+                { name: 'Spanish WhatsApp Format', regex: /^\[(\d{1,2}\/\d{1,2}\/\d{2}),\s*(\d{1,2}:\d{2}:\d{2})\u202F(a\.m\.|p\.m\.)\]\s*([^:]+):\s*(.*)/i },
+                
                 // Universal pattern 1: [date separator time period] name: message
                 { name: 'Universal Bracketed Format', regex: /^\[([^\[\]]+)\]\s*([^:]+?):\s*(.*)$/i },
                 
@@ -1787,6 +1988,14 @@
                             time = match[2] || 'Unknown';
                             sender = match[3] || 'Unknown';
                             content = match[4] || '';
+                        } else if (patternObj.name === 'Spanish WhatsApp Format') {
+                            // Spanish WhatsApp format: [DD/MM/YY, H:MM:SS a.m./p.m.] Name: Message
+                            date = match[1] || 'Unknown';
+                            time = match[2] || 'Unknown';
+                            const period = match[3] || '';
+                            sender = match[4] || 'Unknown';
+                            content = match[5] || '';
+                            if (period) time += ' ' + period;
                         } else if (patternObj.name.includes('WhatsApp')) {
                             // WhatsApp specific patterns
                             date = match[1] || 'Unknown';
@@ -1936,9 +2145,34 @@
                     category: 'TRABAJO'
                 },
                 travel: {
-                    words: ['viaje', 'vacaciones', 'aeropuerto', 'hotel', 'playa', 'montaña', 'montana', 'avión', 'avion', 'tren', 'auto', 'carro', 'pasaporte', 'maleta', 'turismo'],
-                    insight: 'Espíritu viajero ✈️',
+                    words: ['viaje', 'viajar', 'vacaciones', 'playa', 'hotel', 'avión', 'avion', 'aeropuerto', 'turismo', 'paseo', 'excursión', 'excursion', 'destino', 'maleta'],
+                    insight: '¡Espíritu viajero! ✈️',
                     category: 'VIAJES'
+                },
+                love: {
+                    words: ['amor', 'amar', 'quiero', 'amo', 'cariño', 'carino', 'corazón', 'corazon', 'beso', 'abrazo', 'te amo', 'te quiero', 'mi amor'],
+                    insight: 'Mucho amor en sus conversaciones 💕',
+                    category: 'EMOCIONES'
+                },
+                gaming: {
+                    words: ['juego', 'jugar', 'gamer', 'videojuego', 'consola', 'xbox', 'playstation', 'nintendo', 'pc gaming', 'stream', 'twitch', 'fortnite', 'minecraft'],
+                    insight: 'Gamers de corazón 🎮',
+                    category: 'ENTRETENIMIENTO'
+                },
+                fitness: {
+                    words: ['gym', 'gimnasio', 'ejercicio', 'entrenar', 'correr', 'deporte', 'futbol', 'fútbol', 'basketball', 'tenis', 'yoga', 'fitness'],
+                    insight: 'Vida activa y saludable 💪',
+                    category: 'SALUD'
+                },
+                study: {
+                    words: ['estudiar', 'estudio', 'universidad', 'escuela', 'tarea', 'examen', 'clase', 'profesor', 'maestro', 'carrera', 'curso', 'aprender'],
+                    insight: 'Siempre aprendiendo 📚',
+                    category: 'EDUCACIÓN'
+                },
+                shopping: {
+                    words: ['comprar', 'tienda', 'mall', 'centro comercial', 'oferta', 'descuento', 'precio', 'caro', 'barato', 'ropa', 'zapatos', 'amazon', 'mercadolibre'],
+                    insight: 'Les gusta hacer compras 🛒',
+                    category: 'COMPRAS'
                 },
                 sports: {
                     words: ['fútbol', 'futbol', 'soccer', 'basketball', 'tennis', 'gym', 'ejercicio', 'deporte', 'partido', 'equipo', 'jugador', 'entrenar', 'correr', 'nadar'],
@@ -2095,6 +2329,67 @@
                 }
             }
             
+            // Análisis de patrones temporales
+            const messagesByHour = {};
+            messages.forEach(msg => {
+                const timeMatch = msg.time.match(/(\d{1,2}):/);
+                if (timeMatch) {
+                    const hour = parseInt(timeMatch[1]);
+                    messagesByHour[hour] = (messagesByHour[hour] || 0) + 1;
+                }
+            });
+            
+            const hourCounts = Object.entries(messagesByHour).map(([h, c]) => [parseInt(h), c]);
+            hourCounts.sort(([a], [b]) => b - a);
+            
+            if (hourCounts.length > 0) {
+                const topHour = hourCounts[0][0];
+                if (topHour >= 22 || topHour <= 6) {
+                    insights.push({
+                        category: 'RUTINA',
+                        text: '¡Búhos nocturnos! Activos de madrugada 🦉',
+                        words: [],
+                        strength: 80
+                    });
+                } else if (topHour >= 6 && topHour <= 10) {
+                    insights.push({
+                        category: 'RUTINA',
+                        text: 'Madrugadores activos temprano 🌅',
+                        words: [],
+                        strength: 75
+                    });
+                }
+            }
+
+            // Análisis de duración de mensajes
+            const avgMessageLength = messages.reduce((sum, msg) => sum + msg.content.length, 0) / messages.length;
+            if (avgMessageLength > 100) {
+                insights.push({
+                    category: 'COMUNICACIÓN',
+                    text: 'Les gusta escribir mensajes largos 📖',
+                    words: [],
+                    strength: Math.min(avgMessageLength / 2, 100)
+                });
+            } else if (avgMessageLength < 30) {
+                insights.push({
+                    category: 'COMUNICACIÓN',
+                    text: 'Directos y concisos en sus mensajes ⚡',
+                    words: [],
+                    strength: 100 - avgMessageLength * 2
+                });
+            }
+
+            // Análisis de enlaces compartidos
+            const linkCount = (allText.match(/https?:\/\/[^\s]+/g) || []).length;
+            if (linkCount > messages.length * 0.05) {
+                insights.push({
+                    category: 'COMPARTIR',
+                    text: 'Comparten muchos enlaces e info 🔗',
+                    words: [],
+                    strength: Math.min((linkCount / messages.length) * 500, 100)
+                });
+            }
+
             // Emoji usage
             const emojiCount = (allText.match(/[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]|[\u{1F1E0}-\u{1F1FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu) || []).length;
             if (emojiCount > messages.length * 0.3) {
@@ -2110,6 +2405,17 @@
                     text: 'Más de palabras que de emojis 📝',
                     words: [],
                     strength: 100 - (emojiCount / messages.length) * 100
+                });
+            }
+
+            // Análisis de preguntas
+            const questionCount = (allText.match(/\?/g) || []).length;
+            if (questionCount > messages.length * 0.1) {
+                insights.push({
+                    category: 'COMUNICACIÓN',
+                    text: 'Curiosos, hacen muchas preguntas ❓',
+                    words: [],
+                    strength: Math.min((questionCount / messages.length) * 300, 100)
                 });
             }
             
@@ -2130,6 +2436,274 @@
             return insights
                 .sort((a, b) => b.strength - a.strength)
                 .slice(0, 6);
+        }
+
+        // Función para normalizar nombres de participantes
+        function normalizeSenderNames(messages) {
+            // Crear un mapa de nombres normalizados
+            const senderFrequency = {};
+            
+            // Contar frecuencia de cada sender
+            messages.forEach(msg => {
+                const sender = msg.sender.trim();
+                senderFrequency[sender] = (senderFrequency[sender] || 0) + 1;
+            });
+            
+            // Ordenar por frecuencia para identificar nombres principales
+            const sortedSenders = Object.entries(senderFrequency)
+                .sort(([,a], [,b]) => b - a);
+            
+            // console.log('🔍 DEBUG: Nombres detectados originalmente:', sortedSenders);
+            
+            // Función para calcular similitud entre nombres
+            function getSimilarity(name1, name2) {
+                const n1 = name1.toLowerCase().trim();
+                const n2 = name2.toLowerCase().trim();
+                
+                // Si uno contiene al otro
+                if (n1.includes(n2) || n2.includes(n1)) return 0.9;
+                
+                // Verificar si comparten nombre o apellido
+                const words1 = n1.split(/\s+/);
+                const words2 = n2.split(/\s+/);
+                
+                let matches = 0;
+                words1.forEach(word1 => {
+                    words2.forEach(word2 => {
+                        if (word1.length > 2 && word2.length > 2 && 
+                            (word1.includes(word2) || word2.includes(word1))) {
+                            matches++;
+                        }
+                    });
+                });
+                
+                return matches / Math.max(words1.length, words2.length);
+            }
+            
+            // Agrupar nombres similares
+            const nameGroups = [];
+            const processed = new Set();
+            
+            sortedSenders.forEach(([sender, count]) => {
+                if (processed.has(sender)) return;
+                
+                const group = {
+                    mainName: sender,
+                    aliases: [sender],
+                    totalMessages: count
+                };
+                
+                // Buscar nombres similares
+                sortedSenders.forEach(([otherSender, otherCount]) => {
+                    if (sender !== otherSender && !processed.has(otherSender)) {
+                        const similarity = getSimilarity(sender, otherSender);
+                        if (similarity > 0.6) { // Umbral de similitud
+                            group.aliases.push(otherSender);
+                            group.totalMessages += otherCount;
+                            processed.add(otherSender);
+                        }
+                    }
+                });
+                
+                processed.add(sender);
+                nameGroups.push(group);
+            });
+            
+            // console.log('🔍 DEBUG: Grupos de nombres normalizados:', nameGroups);
+            
+            // Crear mapa de normalización
+            const nameMap = {};
+            nameGroups.forEach(group => {
+                group.aliases.forEach(alias => {
+                    nameMap[alias] = group.mainName;
+                });
+            });
+            
+            // Aplicar normalización a los mensajes
+            const normalizedMessages = messages.map(msg => ({
+                ...msg,
+                sender: nameMap[msg.sender] || msg.sender,
+                originalSender: msg.sender
+            }));
+            
+            // Filtrar participantes principales (con más de 10 mensajes)
+            const mainParticipants = nameGroups.filter(group => group.totalMessages > 10);
+            const mainParticipantNames = new Set(mainParticipants.map(group => group.mainName));
+            
+            // Filtrar mensajes solo de participantes principales
+            const filteredMessages = normalizedMessages.filter(msg => 
+                mainParticipantNames.has(msg.sender)
+            );
+            
+            // console.log('🔍 DEBUG: Participantes principales (>10 mensajes):', 
+            //     mainParticipants.map(p => `${p.mainName}: ${p.totalMessages} mensajes`));
+            // console.log('🔍 DEBUG: Participantes finales para análisis:', 
+            //     [...new Set(filteredMessages.map(msg => msg.sender))]);
+            
+            return filteredMessages;
+        }
+
+        // Función para analizar el tipo de relación entre los participantes
+        function analyzeRelationshipType(messages) {
+            // Primero normalizar los nombres
+            const normalizedMessages = normalizeSenderNames(messages);
+            
+            const allText = normalizedMessages.map(msg => msg.content.toLowerCase()).join(' ');
+            const senders = [...new Set(normalizedMessages.map(msg => msg.sender))];
+            
+            // Solo analizar si hay exactamente 2 participantes
+            if (senders.length !== 2) {
+                return {
+                    type: 'GRUPO/MÚLTIPLE',
+                    confidence: 100,
+                    description: `Conversación de grupo con ${senders.length} participantes`,
+                    emoji: '👥'
+                };
+            }
+
+            // Patrones para diferentes tipos de relación
+            const relationshipPatterns = {
+                romantic: {
+                    keywords: [
+                        'te amo', 'te quiero', 'mi amor', 'amor', 'cariño', 'carino', 'corazón', 'corazon',
+                        'beso', 'besos', 'abrazo', 'abrazos', 'extraño', 'extranar', 'mi vida',
+                        'hermosa', 'hermoso', 'linda', 'lindo', 'sexy', 'guapo', 'guapa',
+                        'novia', 'novio', 'pareja', 'relación', 'relacion', 'salir juntos',
+                        'cita', 'romántico', 'romantico', 'enamorado', 'enamorada'
+                    ],
+                    intimateKeywords: [
+                        'te deseo', 'deseo', 'pasión', 'pasion', 'intimo', 'íntimo',
+                        'piel', 'tocar', 'acariciar', 'dormir juntos', 'despertar contigo'
+                    ],
+                    emoji: '💕',
+                    description: 'Relación romántica/sentimental'
+                },
+                family: {
+                    keywords: [
+                        'mamá', 'mama', 'papá', 'papa', 'hijo', 'hija', 'hermano', 'hermana',
+                        'tío', 'tio', 'tía', 'tia', 'primo', 'prima', 'familia', 'pariente',
+                        'abuelo', 'abuela', 'nieto', 'nieta', 'sobrino', 'sobrina'
+                    ],
+                    emoji: '👨‍👩‍👧‍👦',
+                    description: 'Relación familiar'
+                },
+                friendship: {
+                    keywords: [
+                        'amigo', 'amiga', 'amiguito', 'amiguita', 'hermano', 'bro', 'compadre',
+                        'compa', 'socio', 'parcero', 'pana', 'carnal', 'brother', 'sister',
+                        'quedamos', 'salimos', 'plans', 'planes', 'juntarnos'
+                    ],
+                    emoji: '👫',
+                    description: 'Amistad'
+                },
+                work: {
+                    keywords: [
+                        'jefe', 'trabajo', 'oficina', 'reunión', 'reunion', 'proyecto',
+                        'cliente', 'empresa', 'compañero', 'colega', 'empleado',
+                        'profesional', 'meeting', 'deadline', 'informe'
+                    ],
+                    emoji: '💼',
+                    description: 'Relación laboral/profesional'
+                },
+                casual: {
+                    keywords: [
+                        'conocido', 'contacto', 'hola', 'saludos', 'formal',
+                        'usted', 'señor', 'señora', 'estimado', 'cordial'
+                    ],
+                    emoji: '🤝',
+                    description: 'Conocidos/Relación casual'
+                }
+            };
+
+            // Analizar patrones de comunicación
+            const scores = {};
+            let totalMatches = 0;
+
+            Object.entries(relationshipPatterns).forEach(([type, pattern]) => {
+                let matches = 0;
+                pattern.keywords.forEach(keyword => {
+                    const regex = new RegExp(`\\b${keyword}\\b`, 'gi');
+                    const found = (allText.match(regex) || []).length;
+                    matches += found;
+                });
+
+                // Bonus para palabras íntimas en relaciones románticas
+                if (pattern.intimateKeywords) {
+                    pattern.intimateKeywords.forEach(keyword => {
+                        const regex = new RegExp(`\\b${keyword}\\b`, 'gi');
+                        const found = (allText.match(regex) || []).length;
+                        matches += found * 2; // Peso mayor para contenido íntimo
+                    });
+                }
+
+                scores[type] = matches;
+                totalMatches += matches;
+            });
+
+            // Análisis adicional de patrones de comportamiento
+            const messageCount = normalizedMessages.length;
+            const avgMessageLength = normalizedMessages.reduce((sum, msg) => sum + msg.content.length, 0) / messageCount;
+
+            // Análisis de frecuencia de comunicación
+            const dates = [...new Set(normalizedMessages.map(msg => msg.date))];
+            const messagesPerDay = messageCount / dates.length;
+
+            // Análisis de balance en la conversación
+            const senderCounts = {};
+            senders.forEach(sender => {
+                senderCounts[sender] = normalizedMessages.filter(msg => msg.sender === sender).length;
+            });
+            const balance = Math.min(...Object.values(senderCounts)) / Math.max(...Object.values(senderCounts));
+
+            // Determinar tipo de relación
+            if (totalMatches === 0) {
+                // Usar heurísticas basadas en comportamiento
+                if (messagesPerDay > 50 && avgMessageLength > 40 && balance > 0.3) {
+                    return {
+                        type: 'AMISTAD CERCANA',
+                        confidence: 70,
+                        description: 'Comunicación frecuente e igualitaria sugiere amistad cercana',
+                        emoji: '👯'
+                    };
+                } else if (messagesPerDay < 5 && avgMessageLength < 30) {
+                    return {
+                        type: 'CASUAL/CONOCIDOS',
+                        confidence: 60,
+                        description: 'Comunicación espaciada y breve sugiere relación casual',
+                        emoji: '🤝'
+                    };
+                }
+            }
+
+            // Encontrar el tipo con mayor puntuación
+            const sortedScores = Object.entries(scores)
+                .sort(([,a], [,b]) => b - a)
+                .filter(([,score]) => score > 0);
+
+            if (sortedScores.length === 0) {
+                return {
+                    type: 'INDETERMINADO',
+                    confidence: 30,
+                    description: 'No se pueden determinar patrones claros de relación',
+                    emoji: '❓'
+                };
+            }
+
+            const [topType, topScore] = sortedScores[0];
+            const confidence = Math.min((topScore / totalMatches) * 100, 95);
+            const pattern = relationshipPatterns[topType];
+
+            return {
+                type: topType.toUpperCase(),
+                confidence: Math.round(confidence),
+                description: pattern.description,
+                emoji: pattern.emoji,
+                details: {
+                    messagesPerDay: Math.round(messagesPerDay),
+                    balance: Math.round(balance * 100),
+                    avgLength: Math.round(avgMessageLength)
+                }
+            };
         }
         
         function updateProgress(percentage, status, timeEstimate = '', stats = null) {
@@ -2198,11 +2772,15 @@
             const lines = text.split('\n').filter(line => line.trim() !== '');
             const messages = [];
             const systemMessages = [];
-            const chunkSize = 1000; // Process 1000 lines at a time
+            const chunkSize = 500; // Process 500 lines at a time for better responsiveness
             const totalLines = lines.length;
+            
             
             // COMPREHENSIVE patterns matching the main parser for maximum success rate
             const messageRegexes = [
+                // PRIORITY: Spanish WhatsApp format [DD/MM/YY, H:MM:SS a.m./p.m.] Name: Message
+                { name: 'Spanish WhatsApp Format', regex: /^\[(\d{1,2}\/\d{1,2}\/\d{2}),\s*(\d{1,2}:\d{2}:\d{2})\u202F(a\.m\.|p\.m\.)\]\s*([^:]+):\s*(.*)/i },
+                
                 // Universal pattern 1: [date separator time period] name: message
                 { name: 'Universal Bracketed Format', regex: /^\[([^\[\]]+)\]\s*([^:]+?):\s*(.*)$/i },
                 
@@ -2290,6 +2868,14 @@
                                 time = match[2] || 'Unknown';
                                 sender = match[3] || 'Unknown';
                                 content = match[4] || '';
+                            } else if (patternObj.name === 'Spanish WhatsApp Format') {
+                                // Spanish WhatsApp format: [DD/MM/YY, H:MM:SS a.m./p.m.] Name: Message
+                                date = match[1] || 'Unknown';
+                                time = match[2] || 'Unknown';
+                                const period = match[3] || '';
+                                sender = match[4] || 'Unknown';
+                                content = match[5] || '';
+                                if (period) time += ' ' + period;
                             } else if (patternObj.name.includes('WhatsApp')) {
                                 // WhatsApp specific patterns
                                 date = match[1] || 'Unknown';
@@ -2346,11 +2932,17 @@
                 const status = `Procesando mensajes... ${messages.length} encontrados`;
                 onProgress(progress, status);
                 
-                // Allow browser to breathe
-                await new Promise(resolve => setTimeout(resolve, 10));
+                // Allow browser to breathe - longer delay for large files
+                await new Promise(resolve => setTimeout(resolve, 50));
             }
             
-            // Use the enhanced parser for comprehensive analysis
+            // For large files, skip the enhanced parser to improve performance
+            if (totalLines > 50000) {
+                console.log(`Large file detected (${totalLines} lines), using fast parser only`);
+                return messages;
+            }
+            
+            // Use the enhanced parser for comprehensive analysis (smaller files only)
             const enhancedMessages = parseWhatsAppChat(text, true, fileSize);
             
             console.log('=== CHUNKED PROCESSING COMPARISON ===');
